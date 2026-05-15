@@ -1,41 +1,25 @@
 package cn.edu.scau.biubiusuisui.stage;
 
 import cn.edu.scau.biubiusuisui.entity.FXBaseController;
+import cn.edu.scau.biubiusuisui.entity.FXWindowData;
 
 import java.util.ArrayDeque;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * @author suiyu_yang
- * @description 舞台管理器
- * @date 2019/12/3 15:43
- * @email suiyu_yang@163.com
- */
 public class StageManager {
-    private static StageManager stageManager = null;
-    private static Map<String, FXBaseController> windows = new ConcurrentHashMap<>();  //
+    private static final Map<String, FXBaseController> windows = new ConcurrentHashMap<>();
+    private static final ArrayDeque<FXBaseController> windowsStack = new ArrayDeque<>();
 
-    /**
-     * @author yangsuiyu
-     * @description 1.2新增属性
-     */
-    private static ArrayDeque<FXBaseController> windowsStack = new ArrayDeque<>();
-
-    private StageManager() {
-
+    private static class Holder {
+        private static final StageManager INSTANCE = new StageManager();
     }
 
-    /**
-     * 单例
-     *
-     * @return
-     */
-    public static synchronized StageManager getInstance() {
-        if (stageManager == null) {
-            stageManager = new StageManager();
-        }
-        return stageManager;
+    private StageManager() {
+    }
+
+    public static StageManager getInstance() {
+        return Holder.INSTANCE;
     }
 
     public void registerWindow(FXBaseController fxBaseControllerProxy) {
@@ -45,15 +29,33 @@ public class StageManager {
     }
 
     public void closeStage(String controllerName) {
-        windows.get(controllerName).closeStage();
+        FXBaseController controller = windows.get(controllerName);
+        if (controller != null) {
+            controller.closeStage();
+        }
     }
 
-    /**
-     * 无参数跳转
-     *
-     * @param controller
-     */
     public void redirectTo(Object controller) {
-        windows.get(controller).showStage();
+        redirectTo(controller, null);
+    }
+
+    public void redirectTo(Object controller, Map<String, Object> data) {
+        FXBaseController targetController = null;
+        if (controller instanceof String) {
+            targetController = windows.get(controller);
+        } else if (controller instanceof FXBaseController) {
+            targetController = (FXBaseController) controller;
+        }
+
+        if (targetController != null) {
+            if (data != null && !data.isEmpty()) {
+                FXWindowData.putAllData(targetController.getName(), data);
+            }
+            targetController.showStage();
+        }
+    }
+
+    public FXBaseController getController(String name) {
+        return windows.get(name);
     }
 }

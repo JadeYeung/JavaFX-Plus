@@ -10,22 +10,9 @@ import javafx.stage.Stage;
 
 import java.io.IOException;
 import java.lang.annotation.Annotation;
+import java.util.Map;
 
-/**
- * @Author jack
- * @Date:2019/6/25 5:51
- */
-
-/**
- * In JavaFX-Plus Framework Controller
- * We use MVC model
- * V means view which stand for fxml
- * C means controller which stand for FXBaseController instance
- * M means model  which is base cn.edu.scau.biubiusuisui.entity in your program
- * Every BaseController has a name which is used for identifying different  <strong>instance</strong>
- */
 public class FXBaseController extends Pane {
-
     protected String name = "";
     private Stage stage;
     private boolean isController = false;
@@ -38,24 +25,20 @@ public class FXBaseController extends Pane {
     public FXBaseController() {
         FXController fxController = null;
         Annotation[] annotations = getClass().getAnnotations();
-        // Find FXController cn.edu.scau.biubiusuisui.annotation
         for (Annotation annotation : annotations) {
             if (annotation.annotationType().equals(FXController.class)) {
                 fxController = (FXController) annotation;
                 isController = true;
             }
-            // 添加赋予是否为窗口的逻辑
             if (annotation.annotationType().equals(FXWindow.class)) {
                 isWindow = true;
             }
         }
-        //load fxml file to show panel in scene builder
-        if (isController && FXPlusApplication.IS_SCENE_BUILDER == true) {
+        if (isController && FXPlusApplication.IS_SCENE_BUILDER) {
             FXMLLoaderPlus fxmlLoader = new FXMLLoaderPlus(getClass().getClassLoader().getResource(fxController.path()));
             fxmlLoader.setRoot(this);
             fxmlLoader.setController(this);
             fxmlLoader.setShow(true);
-//            System.out.println("?");
             try {
                 fxmlLoader.load();
             } catch (IOException e) {
@@ -65,21 +48,14 @@ public class FXBaseController extends Pane {
     }
 
     public void initialize() {
-
     }
 
-    /**
-     * 唤起舞台
-     */
     public void showStage() {
         if (isWindow) {
             this.stage.show();
         }
     }
 
-    /**
-     * 关闭舞台
-     */
     public void closeStage() {
         if (isWindow) {
             this.stage.close();
@@ -87,7 +63,7 @@ public class FXBaseController extends Pane {
     }
 
     public String getName() {
-        if ("".equals(name) || name == null) { // 原本无“name == null”判断条件，会出错
+        if ("".equals(name) || name == null) {
             return StringUtils.getBaseClassName(getClass().getSimpleName());
         } else {
             return StringUtils.getBaseClassName(getClass().getSimpleName()) + "#" + name;
@@ -122,4 +98,19 @@ public class FXBaseController extends Pane {
         this.stage = stage;
     }
 
+    public <T> T getWindowData(String key) {
+        return FXWindowData.getData(getName(), key);
+    }
+
+    public Map<String, Object> getAllWindowData() {
+        return FXWindowData.getAllData(getName());
+    }
+
+    public void clearWindowData() {
+        FXWindowData.clearData(getName());
+    }
+
+    public boolean hasWindowData() {
+        return FXWindowData.hasData(getName());
+    }
 }

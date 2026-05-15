@@ -12,43 +12,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * @Author jack
- * @Date:2019/6/25 12:24
- */
-
 public class MessageQueue {
+    private static final Map<String, List<FXMethodEntity>> receivers = new ConcurrentHashMap<>();
 
-    private static Map<String, List<FXMethodEntity>> receivers = new ConcurrentHashMap<>();  //Map<主题，订阅了主题的所有方法>
-
-    private static MessageQueue messageQueue = null;
+    private static class Holder {
+        private static final MessageQueue INSTANCE = new MessageQueue();
+    }
 
     private MessageQueue() {
     }
 
-    public static synchronized MessageQueue getInstance() {
-        if (messageQueue == null) {
-            messageQueue = new MessageQueue();
-        }
-        return messageQueue;
+    public static MessageQueue getInstance() {
+        return Holder.INSTANCE;
     }
 
     public void registerConsumer(FXBaseController fxBaseController, FXBaseController fxBaseControllerProxy) {
-        Class clazz = fxBaseController.getClass();
+        Class<?> clazz = fxBaseController.getClass();
         Method[] methods = clazz.getDeclaredMethods();
         for (Method method : methods) {
             Annotation[] annotations = method.getDeclaredAnnotations();
             for (Annotation annotation : annotations) {
                 if (FXReceiver.class.equals(annotation.annotationType())) {
-//                    System.out.println("FXReceiver");
-                    FXReceiver receiver = (FXReceiver) annotation;
+                    FXReceiver fxReceiver = (FXReceiver) annotation;
                     FXMethodEntity fxMethodEntity = new FXMethodEntity(fxBaseControllerProxy, method);
-                    List<FXMethodEntity> fxMethodEntities = receivers.get(receiver.name());
-                    if (fxMethodEntities == null) {
-                        fxMethodEntities = new ArrayList<>();
-                    }
-                    fxMethodEntities.add(fxMethodEntity);
-                    receivers.put(receiver.name(), fxMethodEntities);
+                    receivers.computeIfAbsent(fxReceiver.name(), k -> new ArrayList<>()).add(fxMethodEntity);
                 }
             }
         }
@@ -61,22 +48,14 @@ public class MessageQueue {
                 Method method = fxMethodEntity.getMethod();
                 method.setAccessible(true);
                 FXBaseController fxBaseController = fxMethodEntity.getFxBaseController();
-                if (method.getParameterCount() == 0) {
-                    try {
+                try {
+                    if (method.getParameterCount() == 0) {
                         method.invoke(fxBaseController);
-                    } catch (IllegalAccessException e) {
-                        e.printStackTrace();
-                    } catch (InvocationTargetException e) {
-                        e.printStackTrace();
-                    }
-                } else {
-                    try {
+                    } else {
                         method.invoke(fxBaseController, msg);
-                    } catch (IllegalAccessException e) {
-                        e.printStackTrace();
-                    } catch (InvocationTargetException e) {
-                        e.printStackTrace();
                     }
+                } catch (IllegalAccessException | InvocationTargetException e) {
+                    e.printStackTrace();
                 }
             }
         }

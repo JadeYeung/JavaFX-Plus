@@ -12,43 +12,30 @@ import net.sf.cglib.proxy.MethodProxy;
 import java.lang.annotation.Annotation;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.Map;
 
-/**
- * This proxy class intercept Methods that has special annotation such as
- * FXSender which is a mark for message queue
- *
- * @Author jack
- * @Date:2019/6/25 2:03
- */
 public class FXControllerProxy implements MethodInterceptor {
-
-
     FXBaseController target;
-
 
     public Object getInstance(FXBaseController target) {
         this.target = target;
-//        System.out.println(target.toString());
         Enhancer enhancer = new Enhancer();
         enhancer.setSuperclass(this.target.getClass());
         enhancer.setCallback(this);
         Object proxy = enhancer.create();
-        // target.* -> proxy.*
         inject(target, proxy);
         return proxy;
     }
 
     @Override
     public Object intercept(Object o, Method method, Object[] objects, MethodProxy methodProxy) throws Throwable {
-        Object o1 = methodProxy.invokeSuper(o, objects);  //获取该方法运行后的结果
+        Object o1 = methodProxy.invokeSuper(o, objects);
         Annotation[] annotations = method.getDeclaredAnnotations();
 
         for (Annotation annotation : annotations) {
-            if (FXSender.class.equals(annotation.annotationType())) {  // 拦截是否发送消息函数
+            if (FXSender.class.equals(annotation.annotationType())) {
                 FXSender fxSender = (FXSender) annotation;
-//                System.out.println("FXSender");
                 String name = target.getName() + ":";
-//                System.out.println("FXControllerProxy:" + name);
                 if ("".equals(fxSender.name())) {
                     name += method.getName();
                 } else {
@@ -56,12 +43,20 @@ public class FXControllerProxy implements MethodInterceptor {
                 }
                 MessageQueue.getInstance().sendMsg(name, o1);
             }
-            if (FXRedirect.class.equals((annotation.annotationType()))) {  //拦截是否重定向函数
+            if (FXRedirect.class.equals((annotation.annotationType()))) {
                 FXRedirect fxRedirect = (FXRedirect) annotation;
-                if (fxRedirect.close()) {  //关闭原窗口
+                if (fxRedirect.close()) {
                     StageManager.getInstance().closeStage(target.getName());
                 }
-                StageManager.getInstance().redirectTo(o1);
+                
+                Map<String, Object> data = null;
+                if (fxRedirect.passData() && objects != null && objects.length > 0) {
+                    Object lastParam = objects[objects.length - 1];
+                    if (lastParam instanceof Map) {
+                        data = (Map<String, Object>) lastParam;
+                    }
+                }
+                StageManager.getInstance().redirectTo(o1, data);
             }
         }
         return o1;
